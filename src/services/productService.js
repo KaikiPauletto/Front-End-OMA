@@ -67,7 +67,7 @@ function mapProductImage(image) {
   };
 }
 
-function mapProduct(product) {
+export function mapProduct(product) {
   if (
     !isRecord(product) ||
     !hasIdentifier(product.id) ||
