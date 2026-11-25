@@ -49,6 +49,21 @@ Se uma inclusão na sacola for recusada por conflito de estoque (`409`), o app c
 Produtos `SINGLE_UNIT` permanecem limitados a uma unidade e produtos `MULTI_UNIT` respeitam a disponibilidade retornada pelo backend. Os modelos locais em `src/data/products.js` continuam demonstrativos e não são fonte de preço ou estoque para o carrinho persistente.
 
 
+### Assistente de busca com IA (opcional)
+
+O assistente fica desligado por padrão. Para ligá-lo, defina `EXPO_PUBLIC_ASSISTANT_ENABLED=true` no `.env` e reinicie com `npx expo start --clear`. Ligado, ele mostra para clientes logados um botão flutuante com ícone de brilho nas abas principais. O botão abre um chat que envia a pergunta para `POST /ws/assistant/search` com o JWT do cliente e exibe a resposta (`reply`) e os produtos retornados como cards. Tocar num card fecha o chat e abre os detalhes do produto.
+
+- A mensagem é limpa como no `assistant-api`: caracteres de controle viram espaço e espaços repetidos viram um só. Depois da limpeza, ela precisa ter de 1 a 300 caracteres, contados como code points (um emoji vale 1).
+- Respostas com `degraded=true` são exibidas normalmente.
+- Erros de rede, `401`, `403` e `5xx` mostram uma mensagem amigável com **Tentar de novo**. No `429`, o app mostra a frase do back e respeita o `Retry-After`: envio, chips e nova tentativa ficam bloqueados durante a contagem regressiva.
+- Nenhuma nova mensagem pode ser enviada enquanto a resposta não chega.
+
+Todo o código fica em `src/features/assistant/`, e os testes em `tests/assistant/`. O resto do app só usa `src/features/assistant/index.js`, encaixado pela prop `layout` do navegador de abas em `src/navigation/RootNavigator.js`. Para remover o recurso, siga [docs/REMOVER-ASSISTENTE.md](docs/REMOVER-ASSISTENTE.md).
+
+Para testar sem o back do assistente, defina também `EXPO_PUBLIC_ASSISTANT_MOCK` (`ok`, `degraded`, `empty`, `error` ou `ratelimit`). O modo simulado usa produtos reais de `GET /products` para que os cards abram a tela do produto.
+
+Os testes automatizados rodam com `node --test tests/`.
+
 ## Fluxo de acesso
 
 Ao iniciar sem sessão, o aplicativo abre a tela **Bem-vindo**, com opções de login e cadastro. O cadastro envia nome, e-mail e senha ao API Gateway; após a confirmação de sucesso, direciona diretamente para o login com o e-mail preenchido e uma mensagem de confirmação. O cadastro não autentica automaticamente. O login valida as credenciais no backend e mantém o usuário e o JWT em memória. Ao sair, o aplicativo tenta revogar o token no Gateway e encerra a sessão local; se não houver confirmação do servidor, informa essa condição sem afirmar que a revogação ocorreu.
