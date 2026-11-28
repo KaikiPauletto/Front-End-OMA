@@ -2,6 +2,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { AppButton } from './AppButton';
 import { ProductImage } from './ProductImage';
 import { useAuth } from '../contexts/AuthContext';
+import { isSoldOut } from '../services/productStock.js';
 import { colors } from '../theme/colors';
 import { typography } from '../theme/typography';
 import { formatCurrency } from '../utils/formatCurrency';
@@ -19,6 +20,10 @@ export function ProductCard({
   const isGrid = layout === 'grid';
   const isCompact = layout === 'compact';
   const isAdministrator = user?.role === 'ADMINISTRADOR';
+  const isInactive = product.active === false;
+  const soldOut = isSoldOut(product);
+  const badgeLabel = isInactive ? 'Desativado' : soldOut ? 'Esgotado' : product.badge;
+  const addDisabled = !isAdministrator && soldOut;
 
   return (
     <View style={[styles.card, isGrid && styles.gridCard, isCompact && styles.compactCard]}>
@@ -35,10 +40,14 @@ export function ProductCard({
             fallbackEmoji={product.emoji || '🧉'}
             accessibilityLabel={product.name}
           />
-          {product.active === false || product.badge ? (
-            <View style={[styles.badge, product.active === false && styles.inactiveBadge]}>
+          {badgeLabel ? (
+            <View style={[
+              styles.badge,
+              soldOut && styles.soldOutBadge,
+              isInactive && styles.inactiveBadge,
+            ]}>
               <Text numberOfLines={1} style={styles.badgeText}>
-                {product.active === false ? 'Desativado' : product.badge}
+                {badgeLabel}
               </Text>
             </View>
           ) : null}
@@ -55,10 +64,11 @@ export function ProductCard({
           isCompact && styles.compactButtonContainer,
         ]}>
           <AppButton
-            title={isAdministrator ? 'Editar produto' : 'Adicionar'}
+            title={isAdministrator ? 'Editar produto' : soldOut ? 'Esgotado' : 'Adicionar'}
             icon={isAdministrator ? 'create-outline' : 'bag-add-outline'}
             variant="outline"
             size="small"
+            disabled={addDisabled}
             onPress={isAdministrator ? onEdit : onAddToCart}
             style={styles.addButton}
             textStyle={styles.addButtonText}
@@ -112,6 +122,7 @@ const styles = StyleSheet.create({
     paddingVertical: 3,
     borderRadius: 999,
   },
+  soldOutBadge: { backgroundColor: colors.mutedStrong },
   inactiveBadge: { backgroundColor: colors.danger },
   badgeText: {
     color: colors.white,
