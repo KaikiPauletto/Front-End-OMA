@@ -9,6 +9,7 @@ import {
   updateCartItemQuantity,
 } from '../services/cartService.js';
 import { normalizeNonNegativeInt64, normalizePositiveInt64 } from '../services/int64.js';
+import { getStockRefusalMessage } from '../services/productStock.js';
 import { useAuth } from './AuthContext';
 
 const CartContext = createContext(null);
@@ -476,6 +477,10 @@ export function CartProvider({ children }) {
 
     if (requestedQuantity > MAX_CART_QUANTITY) {
       return { ok: false, message: 'A quantidade máxima permitida para este produto foi atingida.' };
+    }
+    const stockRefusal = getStockRefusalMessage(product, requestedQuantity);
+    if (stockRefusal) {
+      return { ok: false, message: stockRefusal };
     }
 
     return runMutation(

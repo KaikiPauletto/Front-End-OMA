@@ -40,6 +40,18 @@ Administradores acessam **Gerenciar categorias** em `Conta`. A listagem usa o JW
 
 A aba administrativa `Estoque` lista somente registros de inventário existentes e permite filtrar por tipo de produto e indicador de estoque baixo. A aba `Movimentações` permite consultar as movimentações com filtros por produto, tipo e período; ambas são paginadas. Os detalhes administrativos de cada produto permitem registrar um estoque ainda ausente, fazer entradas, saídas manuais, ajustes de saldo e alterar o limite de estoque baixo, além de consultar o histórico daquele produto. As escritas são confirmadas pelo backend antes de atualizar os dados exibidos. Quando uma escrita tem resultado incerto, o aplicativo bloqueia novas operações e oferece uma consulta de saldo e histórico para reconciliação, sem repetir a requisição automaticamente. Valores inteiros de estoque e movimentação usam parsing lossless para preservar a faixa de `long` de 64 bits do backend.
 
+### Catálogo e disponibilidade
+
+`GET /products` e `GET /products/{id}` informam `availableQuantity` e `inStock` em cada produto:
+
+- `inStock: false`: o produto aparece como **Esgotado**, com selo no card da Home e de `Produtos` e aviso nos detalhes. O botão de adicionar à sacola fica desabilitado.
+- `availableQuantity`: é o limite de unidades que podem ir para a sacola. Quando a sacola já contém todas, o botão dos detalhes mostra **Limite atingido**.
+- Campos nulos ou ausentes (estoque indisponível no back-end): o produto é tratado como disponível, sem selo nem limite, e a sacola continua validada pelo servidor.
+
+Em `Produtos`, a opção **Somente disponíveis** (em **Filtrar**) envia `inStock=true`, e a paginação e o total já vêm filtrados. Se o estoque estiver indisponível, o back-end ignora o filtro e o app avisa que ele não foi aplicado.
+
+A disponibilidade reflete o momento da consulta e não reserva estoque; a validação definitiva ocorre na sacola e no checkout. Esses campos exigem uma versão do back-end que os forneça.
+
 ### Carrinho e checkout
 
 O carrinho de CLIENTE é carregado e atualizado pelos endpoints públicos `GET /ws/cart`, `POST /ws/cart/items`, `PATCH /ws/cart/items/{productId}` e `DELETE /ws/cart/items/{productId}`, usando o JWT do AuthContext. O POST substitui a quantidade desejada; ao adicionar novamente um produto `MULTI_UNIT`, o frontend calcula o total desejado antes de enviar o upsert. O carrinho não utiliza preços ou disponibilidade demonstrativos como fallback. IDs e saldos inteiros longos são preservados pelo parser lossless. Produtos locais/demonstrativos com variantes não são enviados ao carrinho persistente porque o contrato atual não contém `variantId`.
@@ -55,9 +67,9 @@ Por segurança, o app só abre uma `checkoutUrl` do Stripe ou do próprio API Ga
 
 O Expo Go não registra o esquema `oma://`, portanto o retorno automático ao app só ocorre em um development build ou build instalado. No Expo Go, volte manualmente do navegador para o app: a tela de confirmação (ou **Meus pedidos**) consulta o status novamente.
 
-Se uma inclusão na sacola for recusada por conflito de estoque (`409`), o app consulta novamente a sacola automaticamente para reconciliar quantidades e liberar novas tentativas sem exigir atualização manual. A API pública atual do catálogo não inclui disponibilidade de estoque; ocultar produtos esgotados nas listagens requer que o backend exponha essa informação ou ofereça um filtro público de disponibilidade.
+Antes de adicionar, o app recusa produtos esgotados e quantidades acima do `availableQuantity` do catálogo, quando informado. Se uma inclusão na sacola for recusada por conflito de estoque (`409`), o app consulta novamente a sacola automaticamente para reconciliar quantidades e liberar novas tentativas sem exigir atualização manual.
 
-Produtos `SINGLE_UNIT` permanecem limitados a uma unidade e produtos `MULTI_UNIT` respeitam a disponibilidade retornada pelo backend. Os modelos locais em `src/data/products.js` continuam demonstrativos e não são fonte de preço ou estoque para o carrinho persistente.
+Produtos `SINGLE_UNIT` permanecem limitados a uma unidade e produtos `MULTI_UNIT` respeitam a disponibilidade retornada pelo backend (na sacola, o `availableQuantity` de `GET /ws/cart`). Os modelos locais em `src/data/products.js` continuam demonstrativos e não são fonte de preço ou estoque para o carrinho persistente.
 
 
 ## Fluxo de acesso

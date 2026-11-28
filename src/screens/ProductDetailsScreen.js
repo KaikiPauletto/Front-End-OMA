@@ -53,6 +53,7 @@ import {
   updateProduct as updateRemoteProduct,
   uploadProductImage,
 } from '../services/productService';
+import { getStockRefusalMessage, isSoldOut } from '../services/productStock.js';
 import { colors } from '../theme/colors';
 import { formatCurrency } from '../utils/formatCurrency';
 
@@ -476,20 +477,33 @@ export function ProductDetailsScreen({ navigation, route }) {
   }
 
   const unitPrice = getProductPrice(product, variant);
-  // O catálogo público não informa estoque; a disponibilidade só é conhecida
-  // quando o produto já está na sacola (GET /ws/cart retorna availableQuantity).
+  // Na visão administrativa, o saldo consultado no inventário é mais recente
+  // que o retrato recebido junto com o produto.
+  const adminInventory = isAdminOrigin && inventoryStatus === 'success'
+    ? currentInventoryState.inventory
+    : null;
+  const soldOut = adminInventory
+    ? normalizeNonNegativeInt64(adminInventory.availableQuantity) === '0'
+    : isSoldOut(product);
   const cartItemForProduct = cartItems.find((item) => item.productId === String(product.id));
-  const isOutOfStock = normalizeNonNegativeInt64(cartItemForProduct?.availableQuantity) === '0';
+  const isOutOfStock = soldOut ||
+    normalizeNonNegativeInt64(cartItemForProduct?.availableQuantity) === '0';
+  const nextCartQuantity = product.productType === 'SINGLE_UNIT'
+    ? 1
+    : (cartItemForProduct?.quantity ?? 0) + 1;
+  const isAtStockLimit = !isOutOfStock &&
+    Boolean(getStockRefusalMessage(product, nextCartQuantity));
   const canAddToCart = isPublicApiProduct &&
     product.active !== false &&
     !isOutOfStock &&
+    !isAtStockLimit &&
     cartStatus === 'ready' &&
     !isCartMutating &&
     !reconciliationRequired &&
     !addingToCart;
 
   async function handleAdd() {
-    if (!isPublicApiProduct || isOutOfStock || addingToCart || isCartMutating) {
+    if (!isPublicApiProduct || isOutOfStock || isAtStockLimit || addingToCart || isCartMutating) {
       return;
     }
 
@@ -912,12 +926,19 @@ export function ProductDetailsScreen({ navigation, route }) {
           {isRemoteProduct ? (
             <View style={styles.availability}>
               <Ionicons
-                name={product.active === false ? 'close-circle' : 'checkmark-circle'}
+                name={product.active === false || soldOut ? 'close-circle' : 'checkmark-circle'}
                 size={17}
-                color={product.active === false ? colors.danger : colors.forestLight}
+                color={product.active === false || soldOut ? colors.danger : colors.forestLight}
               />
-              <Text style={styles.availabilityText}>
-                {product.active === false ? 'Produto desativado' : 'Produto ativo no catálogo'}
+              <Text style={[
+                styles.availabilityText,
+                (product.active === false || soldOut) && styles.unavailableText,
+              ]}>
+                {product.active === false
+                  ? 'Produto desativado'
+                  : soldOut
+                    ? 'Esgotado: sem unidades disponíveis no momento.'
+                    : 'Produto ativo no catálogo'}
               </Text>
             </View>
           ) : (
@@ -1240,7 +1261,11 @@ export function ProductDetailsScreen({ navigation, route }) {
             <Text style={styles.total}>{formatCurrency(unitPrice)}</Text>
             {isOutOfStock ? (
               <Text accessibilityRole="alert" style={styles.cartActionError}>
-                Produto sem estoque.
+                Produto esgotado.
+              </Text>
+            ) : isAtStockLimit ? (
+              <Text accessibilityRole="alert" style={styles.cartActionError}>
+                Todas as unidades disponíveis já estão na sacola.
               </Text>
             ) : addToCartMessage && addToCartMessage !== cartError ? (
               <Text accessibilityRole="alert" style={styles.cartActionError}>
@@ -1270,11 +1295,13 @@ export function ProductDetailsScreen({ navigation, route }) {
             <Text style={styles.addButtonText}>
               {addingToCart || isCartMutating
                 ? 'Adicionando...'
-                : ['loading', 'refreshing', 'idle'].includes(cartStatus)
-                  ? 'Carregando sacola...'
-                  : isOutOfStock
-                    ? 'Sem estoque'
-                    : 'Adicionar ao carrinho'}
+                : isOutOfStock
+                  ? 'Esgotado'
+                  : ['loading', 'refreshing', 'idle'].includes(cartStatus)
+                    ? 'Carregando sacola...'
+                    : isAtStockLimit
+                      ? 'Limite atingido'
+                      : 'Adicionar ao carrinho'}
             </Text>
           </Pressable>
         </View>
@@ -1404,6 +1431,7 @@ const styles = StyleSheet.create({
   variantTextSelected: { color: colors.forest, fontWeight: '800' },
   availability: { flexDirection: 'row', alignItems: 'center', gap: 7, marginTop: 22 },
   availabilityText: { color: colors.forestLight, fontSize: 12, fontWeight: '700' },
+  unavailableText: { color: colors.danger },
   demoAvailabilityText: { color: colors.muted },
   demoCartNotice: {
     color: colors.mutedStrong,

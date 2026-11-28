@@ -1,5 +1,5 @@
 import { apiRequest } from './apiClient.js';
-import { isNonNegativeInt64, normalizePositiveInt64 } from './int64.js';
+import { isNonNegativeInt64, normalizeNonNegativeInt64, normalizePositiveInt64 } from './int64.js';
 import { parseJsonPreservingInt64 } from './losslessJson.js';
 
 export const productSortOptions = [
@@ -63,6 +63,16 @@ function mapProduct(product) {
     throw new Error('Não foi possível obter o preço do produto em BRL.');
   }
 
+  const inStock = product.inStock ?? null;
+  const rawQuantity = product.availableQuantity ?? null;
+  const availableQuantity = rawQuantity === null ? null : normalizeNonNegativeInt64(rawQuantity);
+  if (
+    (inStock !== null && typeof inStock !== 'boolean') ||
+    (rawQuantity !== null && availableQuantity === null)
+  ) {
+    throw new InvalidCatalogResponseError();
+  }
+
   const images = product.images === undefined || product.images === null
     ? []
     : Array.isArray(product.images)
@@ -88,6 +98,8 @@ function mapProduct(product) {
     price: product.convertedPrice,
     originalPrice: Number.isFinite(product.price) ? product.price : product.convertedPrice,
     type: product.productType === 'SINGLE_UNIT' ? 'UNITÁRIO' : 'QUANTITATIVO',
+    inStock,
+    availableQuantity,
   };
 }
 
@@ -332,6 +344,7 @@ export async function listProducts({
   subcategoryId,
   minPrice,
   maxPrice,
+  inStock = false,
   sort = 'description,asc',
   page = 0,
   size = 10,
@@ -342,6 +355,7 @@ export async function listProducts({
     subcategoryId,
     minPrice,
     maxPrice,
+    inStock: inStock ? true : undefined,
     targetCurrency: 'BRL',
     sort,
     page,
