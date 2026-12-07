@@ -5,6 +5,7 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../contexts/AuthContext';
 import { useCart } from '../contexts/CartContext';
+import { AssistantLayout } from '../features/assistant';
 import { CartScreen } from '../screens/CartScreen';
 import { CategoriesScreen } from '../screens/CategoriesScreen';
 import { CheckoutScreen } from '../screens/CheckoutScreen';
@@ -60,6 +61,12 @@ function MainTabs() {
 
   return (
     <Tab.Navigator
+      // Assistente de busca com IA (opcional): só clientes; veja docs/REMOVER-ASSISTENTE.md.
+      layout={({ children }) => (
+        <AssistantLayout visible={isCustomer} bottomOffset={64 + insets.bottom}>
+          {children}
+        </AssistantLayout>
+      )}
       screenOptions={({ route }) => ({
         headerShown: false,
         tabBarActiveTintColor: colors.forest,

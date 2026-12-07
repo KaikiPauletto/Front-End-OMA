@@ -17,6 +17,7 @@ export class ApiError extends Error {
     this.status = response.status;
     this.rawBody = rawBody;
     this.body = body;
+    this.headers = response.headers ?? null;
   }
 }
 
