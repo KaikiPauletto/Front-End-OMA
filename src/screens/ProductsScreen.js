@@ -34,6 +34,7 @@ export function ProductsScreen({ navigation, route }) {
   const [maxPriceInput, setMaxPriceInput] = useState('');
   const [minPrice, setMinPrice] = useState('');
   const [maxPrice, setMaxPrice] = useState('');
+  const [inStockOnly, setInStockOnly] = useState(false);
   const [filterError, setFilterError] = useState('');
   const [filterVisible, setFilterVisible] = useState(false);
   const [sortVisible, setSortVisible] = useState(false);
@@ -65,6 +66,7 @@ export function ProductsScreen({ navigation, route }) {
     setMaxPriceInput('');
     setMinPrice('');
     setMaxPrice('');
+    setInStockOnly(false);
   }, [route.params]);
 
   useEffect(() => {
@@ -152,6 +154,7 @@ export function ProductsScreen({ navigation, route }) {
       subcategoryId,
       minPrice,
       maxPrice,
+      inStock: inStockOnly,
       sort: selectedSort.sort,
       page: 0,
       size: PAGE_SIZE,
@@ -178,7 +181,7 @@ export function ProductsScreen({ navigation, route }) {
     return () => {
       active = false;
     };
-  }, [submittedSearch, categoryId, subcategoryId, minPrice, maxPrice, selectedSort.sort, reloadKey]);
+  }, [submittedSearch, categoryId, subcategoryId, minPrice, maxPrice, inStockOnly, selectedSort.sort, reloadKey]);
 
   useEffect(() => {
     if (pendingPageStartRef.current === null) {
@@ -222,6 +225,7 @@ export function ProductsScreen({ navigation, route }) {
         subcategoryId,
         minPrice,
         maxPrice,
+        inStock: inStockOnly,
         sort: selectedSort.sort,
         page: page + 1,
         size: PAGE_SIZE,
@@ -282,9 +286,13 @@ export function ProductsScreen({ navigation, route }) {
     setMaxPriceInput('');
     setMinPrice('');
     setMaxPrice('');
+    setInStockOnly(false);
     setFilterError('');
     setFilterVisible(false);
   }
+
+  // Com o estoque indisponível, a API ignora inStock=true e devolve inStock nulo.
+  const stockFilterIgnored = inStockOnly && products.some((product) => product.inStock === null);
 
   return (
     <View style={styles.screen}>
@@ -325,6 +333,12 @@ export function ProductsScreen({ navigation, route }) {
           <Ionicons name="swap-vertical-outline" size={15} color={colors.ink} />
         </Pressable>
       </View>
+
+      {stockFilterIgnored ? (
+        <Text accessibilityRole="alert" style={styles.stockNotice}>
+          Estoque indisponível no momento: o filtro "Somente disponíveis" não foi aplicado.
+        </Text>
+      ) : null}
 
       <FlatList
         ref={productListRef}
@@ -426,6 +440,17 @@ export function ProductsScreen({ navigation, route }) {
                   ))}
                 </>
               ) : null}
+              <Text style={styles.modalSection}>DISPONIBILIDADE</Text>
+              <Pressable
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: inStockOnly }}
+                aria-checked={inStockOnly}
+                style={styles.optionRow}
+                onPress={() => setInStockOnly((current) => !current)}
+              >
+                <Text style={styles.optionText}>Somente disponíveis</Text>
+                {inStockOnly ? <Ionicons name="checkmark-circle" size={19} color={colors.forest} /> : null}
+              </Pressable>
               <Text style={styles.modalSection}>FAIXA DE PREÇO (R$)</Text>
               <View style={styles.priceFields}>
                 <TextInput
@@ -508,6 +533,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   actionText: { color: colors.ink, fontSize: 10, fontWeight: '700', letterSpacing: 0.6 },
+  stockNotice: { color: colors.danger, fontSize: 11, lineHeight: 16, marginHorizontal: 20, marginBottom: 10 },
   gridContent: { paddingHorizontal: 13, paddingBottom: 25 },
   gridRow: { gap: 10, marginBottom: 12 },
   emptyState: { alignItems: 'center', paddingHorizontal: 30, paddingTop: 55 },

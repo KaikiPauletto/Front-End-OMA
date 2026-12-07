@@ -43,9 +43,9 @@ async function catalogProducts(message) {
       const { products } = await listProducts({ name, size: 3 });
       if (products.length > 0) {
         return products.map(({ id, name: productName, description, convertedPrice, originalPrice,
-          active, productType, categoryId, subcategoryId, images }) => ({
+          active, productType, categoryId, subcategoryId, images, inStock, availableQuantity }) => ({
           id, name: productName, description, convertedPrice, price: originalPrice,
-          active, productType, categoryId, subcategoryId, images,
+          active, productType, categoryId, subcategoryId, images, inStock, availableQuantity,
         }));
       }
     } catch {

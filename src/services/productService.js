@@ -1,5 +1,5 @@
 import { apiRequest } from './apiClient.js';
-import { isNonNegativeInt64, normalizePositiveInt64 } from './int64.js';
+import { isNonNegativeInt64, normalizeNonNegativeInt64, normalizePositiveInt64 } from './int64.js';
 import { parseJsonPreservingInt64 } from './losslessJson.js';
 
 export const productSortOptions = [
@@ -16,26 +16,6 @@ export class InvalidCatalogResponseError extends Error {
     super('A API retornou uma resposta de catálogo inválida.');
     this.name = 'InvalidCatalogResponseError';
   }
-}
-
-export function normalizeProductImageUrl(value) {
-  const imageUrl = typeof value === 'string' ? value.trim() : '';
-  if (!imageUrl) {
-    return null;
-  }
-
-  let parsedUrl;
-  try {
-    parsedUrl = new URL(imageUrl);
-  } catch {
-    throw new Error('Informe uma URL válida para a imagem do produto.');
-  }
-
-  if (!['http:', 'https:'].includes(parsedUrl.protocol) || !parsedUrl.hostname) {
-    throw new Error('A URL da imagem deve começar com http:// ou https://.');
-  }
-
-  return imageUrl;
 }
 
 function isRecord(value) {
@@ -83,6 +63,16 @@ export function mapProduct(product) {
     throw new Error('Não foi possível obter o preço do produto em BRL.');
   }
 
+  const inStock = product.inStock ?? null;
+  const rawQuantity = product.availableQuantity ?? null;
+  const availableQuantity = rawQuantity === null ? null : normalizeNonNegativeInt64(rawQuantity);
+  if (
+    (inStock !== null && typeof inStock !== 'boolean') ||
+    (rawQuantity !== null && availableQuantity === null)
+  ) {
+    throw new InvalidCatalogResponseError();
+  }
+
   const images = product.images === undefined || product.images === null
     ? []
     : Array.isArray(product.images)
@@ -108,6 +98,8 @@ export function mapProduct(product) {
     price: product.convertedPrice,
     originalPrice: Number.isFinite(product.price) ? product.price : product.convertedPrice,
     type: product.productType === 'SINGLE_UNIT' ? 'UNITÁRIO' : 'QUANTITATIVO',
+    inStock,
+    availableQuantity,
   };
 }
 
@@ -352,6 +344,7 @@ export async function listProducts({
   subcategoryId,
   minPrice,
   maxPrice,
+  inStock = false,
   sort = 'description,asc',
   page = 0,
   size = 10,
@@ -362,6 +355,7 @@ export async function listProducts({
     subcategoryId,
     minPrice,
     maxPrice,
+    inStock: inStock ? true : undefined,
     targetCurrency: 'BRL',
     sort,
     page,

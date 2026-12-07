@@ -207,6 +207,17 @@ test('mock mode simulates replies without calling the assistant endpoint', async
   }, { EXPO_PUBLIC_ASSISTANT_MOCK: 'error' });
 });
 
+test('mock mode keeps the catalog availability of each product', async () => {
+  const soldOut = productJson.replace('"active":true,', '"active":true,"inStock":false,"availableQuantity":0,');
+  await withApi(async () => jsonResponse(
+    `{"content":[${soldOut}],"number":0,"size":3,"totalElements":1,"totalPages":1,"first":true,"last":true}`,
+  ), async () => {
+    const { products } = await searchAssistant('erva', 'customer-token');
+    assert.equal(products[0].inStock, false);
+    assert.equal(products[0].availableQuantity, '0');
+  }, { EXPO_PUBLIC_ASSISTANT_MOCK: 'ok' });
+});
+
 test('getAssistantErrorMessage gives friendly messages for each failure', () => {
   const apiError = (status, body = null) => new ApiError({ status }, body ?? '', body);
   assert.match(getAssistantErrorMessage(apiError(401)), /sessão expirou/);
